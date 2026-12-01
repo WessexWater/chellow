@@ -3816,6 +3816,7 @@ class Era(Base, PersistentClass):
             if (
                 self.supply.dno.dno_code not in ("99", "88")
                 and self.mtc_participant is not None
+                and self.mtc_participant.mtc.code != "800"
             ):
                 if pc.code == "00":
                     mtc_llfc = MtcLlfc.get_by_values(
@@ -3830,7 +3831,7 @@ class Era(Base, PersistentClass):
                             f"only valid until {date_format(mtc_llfc.valid_to)} but "
                             f"the era ends at {date_format(finish_date)}."
                         )
-                elif self.mtc_participant.mtc.code != "800":
+                else:
                     mtc_ssc = MtcSsc.get_by_values(
                         sess, self.mtc_participant, self.ssc, start_date
                     )

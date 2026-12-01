@@ -2356,11 +2356,11 @@ def era_edit_form_get(era_id):
             dtc_meter_type = DtcMeterType.get_by_id(g.sess, dtc_meter_type_id)
 
         pcs_q = select(Pc).order_by(Pc.code)
-        if mtc_participant is None or mtc_participant.is_hh or dtc_meter_type is None:
+        if mtc_participant is None:
             pcs_q = pcs_q.where(Pc.code == "00")
-        else:
-            if mtc_participant.mtc.code == "800":
-                pcs_q = pcs_q.where(Pc.code != "00")
+        elif mtc_participant.mtc.code != "800":
+            if mtc_participant.is_hh or dtc_meter_type is None:
+                pcs_q = pcs_q.where(Pc.code == "00")
             else:
                 pcs_q = (
                     pcs_q.join(MtcLlfcSscPc)
@@ -2470,6 +2470,49 @@ def era_edit_form_get(era_id):
                     or_(Llfc.valid_to == null(), Llfc.valid_to >= finish_date)
                 )
             exp_llfcs = g.sess.scalars(exp_llfcs_q)
+        elif mtc_participant.mtc.code == "800":
+            imp_llfcs_q = (
+                select(Llfc)
+                .where(
+                    Llfc.is_import == true(),
+                    Llfc.dno == dno,
+                    Llfc.valid_from <= start_date,
+                )
+                .distinct()
+                .order_by(Llfc.code, Llfc.valid_from.desc())
+            )
+            if finish_date is None:
+                imp_llfcs_q = imp_llfcs_q.where(Llfc.valid_to == null())
+            else:
+                imp_llfcs_q = imp_llfcs_q.where(
+                    or_(
+                        Llfc.valid_to == null(),
+                        Llfc.valid_to >= finish_date,
+                    )
+                )
+            imp_llfcs = g.sess.scalars(imp_llfcs_q).all()
+
+            exp_llfcs_q = (
+                select(Llfc)
+                .where(
+                    Llfc.is_import == false(),
+                    Llfc.dno == dno,
+                    Llfc.valid_from <= start_date,
+                )
+                .distinct()
+                .order_by(Llfc.code, Llfc.valid_from.desc())
+            )
+            if finish_date is None:
+                exp_llfcs_q = exp_llfcs_q.where(Llfc.valid_to == null())
+            else:
+                exp_llfcs_q = exp_llfcs_q.where(
+                    or_(
+                        Llfc.valid_to == null(),
+                        Llfc.valid_to >= finish_date,
+                    )
+                )
+            exp_llfcs = g.sess.scalars(exp_llfcs_q).all()
+
         elif pc.code == "00":
             imp_llfcs_q = (
                 select(Llfc)
@@ -2509,100 +2552,56 @@ def era_edit_form_get(era_id):
                     or_(Llfc.valid_to == null(), Llfc.valid_to >= finish_date)
                 )
             exp_llfcs = g.sess.scalars(exp_llfcs_q)
+
         else:
-            if mtc_participant.mtc.code == "800":
-                imp_llfcs_q = (
-                    select(Llfc)
-                    .where(
-                        Llfc.is_import == true(),
-                        Llfc.dno == dno,
-                        Llfc.valid_from <= start_date,
-                    )
-                    .distinct()
-                    .order_by(Llfc.code, Llfc.valid_from.desc())
+            mtc_ssc = MtcSsc.find_by_values(g.sess, mtc_participant, ssc, start_date)
+            imp_llfcs_q = (
+                select(Llfc)
+                .join(MtcLlfcSsc)
+                .join(MtcLlfcSscPc)
+                .where(
+                    MtcLlfcSsc.mtc_ssc == mtc_ssc,
+                    MtcLlfcSscPc.pc == pc,
+                    start_date >= MtcLlfcSscPc.valid_from,
+                    Llfc.is_import == true(),
                 )
-                if finish_date is None:
-                    imp_llfcs_q = imp_llfcs_q.where(Llfc.valid_to == null())
-                else:
-                    imp_llfcs_q = imp_llfcs_q.where(
-                        or_(
-                            Llfc.valid_to == null(),
-                            Llfc.valid_to >= finish_date,
-                        )
-                    )
-                imp_llfcs = g.sess.scalars(imp_llfcs_q).all()
-
-                exp_llfcs_q = (
-                    select(Llfc)
-                    .where(
-                        Llfc.is_import == false(),
-                        Llfc.dno == dno,
-                        Llfc.valid_from <= start_date,
-                    )
-                    .distinct()
-                    .order_by(Llfc.code, Llfc.valid_from.desc())
-                )
-                if finish_date is None:
-                    exp_llfcs_q = exp_llfcs_q.where(Llfc.valid_to == null())
-                else:
-                    exp_llfcs_q = exp_llfcs_q.where(
-                        or_(
-                            Llfc.valid_to == null(),
-                            Llfc.valid_to >= finish_date,
-                        )
-                    )
-                exp_llfcs = g.sess.scalars(exp_llfcs_q).all()
+                .distinct()
+                .order_by(Llfc.code, Llfc.valid_from.desc())
+            )
+            if finish_date is None:
+                imp_llfcs_q = imp_llfcs_q.where(MtcLlfcSscPc.valid_to == null())
             else:
-                mtc_ssc = MtcSsc.find_by_values(
-                    g.sess, mtc_participant, ssc, start_date
-                )
-                imp_llfcs_q = (
-                    select(Llfc)
-                    .join(MtcLlfcSsc)
-                    .join(MtcLlfcSscPc)
-                    .where(
-                        MtcLlfcSsc.mtc_ssc == mtc_ssc,
-                        MtcLlfcSscPc.pc == pc,
-                        start_date >= MtcLlfcSscPc.valid_from,
-                        Llfc.is_import == true(),
+                imp_llfcs_q = imp_llfcs_q.where(
+                    or_(
+                        MtcLlfcSscPc.valid_to == null(),
+                        MtcLlfcSscPc.valid_to >= finish_date,
                     )
-                    .distinct()
-                    .order_by(Llfc.code, Llfc.valid_from.desc())
                 )
-                if finish_date is None:
-                    imp_llfcs_q = imp_llfcs_q.where(MtcLlfcSscPc.valid_to == null())
-                else:
-                    imp_llfcs_q = imp_llfcs_q.where(
-                        or_(
-                            MtcLlfcSscPc.valid_to == null(),
-                            MtcLlfcSscPc.valid_to >= finish_date,
-                        )
-                    )
-                imp_llfcs = g.sess.scalars(imp_llfcs_q).all()
+            imp_llfcs = g.sess.scalars(imp_llfcs_q).all()
 
-                exp_llfcs_q = (
-                    select(Llfc)
-                    .join(MtcLlfcSsc)
-                    .join(MtcLlfcSscPc)
-                    .where(
-                        MtcLlfcSsc.mtc_ssc == mtc_ssc,
-                        MtcLlfcSscPc.pc == pc,
-                        start_date >= MtcLlfcSscPc.valid_from,
-                        Llfc.is_import == false(),
-                    )
-                    .distinct()
-                    .order_by(Llfc.code, Llfc.valid_from.desc())
+            exp_llfcs_q = (
+                select(Llfc)
+                .join(MtcLlfcSsc)
+                .join(MtcLlfcSscPc)
+                .where(
+                    MtcLlfcSsc.mtc_ssc == mtc_ssc,
+                    MtcLlfcSscPc.pc == pc,
+                    start_date >= MtcLlfcSscPc.valid_from,
+                    Llfc.is_import == false(),
                 )
-                if finish_date is None:
-                    exp_llfcs_q = exp_llfcs_q.where(MtcLlfcSscPc.valid_to == null())
-                else:
-                    exp_llfcs_q = exp_llfcs_q.where(
-                        or_(
-                            MtcLlfcSscPc.valid_to == null(),
-                            MtcLlfcSscPc.valid_to >= finish_date,
-                        )
+                .distinct()
+                .order_by(Llfc.code, Llfc.valid_from.desc())
+            )
+            if finish_date is None:
+                exp_llfcs_q = exp_llfcs_q.where(MtcLlfcSscPc.valid_to == null())
+            else:
+                exp_llfcs_q = exp_llfcs_q.where(
+                    or_(
+                        MtcLlfcSscPc.valid_to == null(),
+                        MtcLlfcSscPc.valid_to >= finish_date,
                     )
-                exp_llfcs = g.sess.scalars(exp_llfcs_q).all()
+                )
+            exp_llfcs = g.sess.scalars(exp_llfcs_q).all()
 
         return render_template(
             "era_edit_form.html",
