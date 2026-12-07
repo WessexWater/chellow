@@ -225,7 +225,7 @@ def _process(
         ]
 
         ecoes_row = dict(zip(ecoes_titles, map(str.strip, values)))
-        if len(ecoes_row["market-segment-indicator"]) > 0:
+        if len(ecoes_row["mtc"]) == 0:
             ecoes_row["llfc"] = ecoes_row["duos-tariff-id"]
             ecoes_row["llfc-from"] = ecoes_row["duos-tariff-id-effective-from-date"]
             ecoes_row["mop"] = ecoes_row["metering-service-mpid"]
