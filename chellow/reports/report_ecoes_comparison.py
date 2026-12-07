@@ -431,9 +431,15 @@ def _process(
                     diffs.append("mtc")
             else:
                 chellow_mtc = era.mtc_participant.mtc.code
+                ecoes_mtc_code = ecoes["mtc"]
 
                 try:
-                    if int(ecoes["mtc"]) != int(chellow_mtc):
+                    if len(ecoes_mtc_code) == 0:
+                        problem += "MHHS in ECOES but not in Chellow"
+                        ignore = False
+                        diffs.append("mtc")
+
+                    elif int(ecoes["mtc"]) != int(chellow_mtc):
                         problem += "The MTCs don't match. "
                         ignore = False
                         diffs.append("mtc")
