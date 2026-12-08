@@ -2356,9 +2356,7 @@ def era_edit_form_get(era_id):
             dtc_meter_type = DtcMeterType.get_by_id(g.sess, dtc_meter_type_id)
 
         pcs_q = select(Pc).order_by(Pc.code)
-        if mtc_participant is None:
-            pcs_q = pcs_q.where(Pc.code == "00")
-        elif mtc_participant.mtc.code != "800":
+        if mtc_participant is not None and mtc_participant.mtc.code != "800":
             if mtc_participant.is_hh or dtc_meter_type is None:
                 pcs_q = pcs_q.where(Pc.code == "00")
             else:

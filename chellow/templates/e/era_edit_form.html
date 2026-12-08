@@ -62,7 +62,7 @@
 	{% endif %}
 
 	{% if mtc_participant is none %}
-		<input type="hidden" name="pc_id" value="{{pcs[0].id}}">
+		<input type="hidden" name="pc_id" value="{{era.pc.id}}">
 	{% else %}
 		<label>Profile Class</label>
 		<select name="pc_id">
