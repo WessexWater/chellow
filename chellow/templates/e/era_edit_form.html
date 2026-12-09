@@ -73,7 +73,11 @@
 	{% endif %}
 
 	{% if mtc_participant is none %}
-		<input name="ssc_id" type="hidden" value="">
+		{% if era.ssc is none %}
+			<input name="ssc_id" type="hidden" value="">
+		{% else %}
+			<input name="ssc_id" type="hidden" value="{{era.ssc.id}}">
+		{% endif %}
 	{% else %}
 		{% if pc.code == '00' %}
 			<input name="ssc_id" type="hidden" value="">
