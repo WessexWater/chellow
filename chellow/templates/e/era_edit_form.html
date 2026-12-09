@@ -72,18 +72,19 @@
 		</select>
 	{% endif %}
 
-	{% if dtc_meter_type.code == 'H' %}
+	{% if mtc_participant is none %}
 		<input name="ssc_id" type="hidden" value="">
 	{% else %}
-		<label>SSC</label>
-		<select name="ssc_id">
-			{% if mtc_participant is none %}
-				{{input_option('ssc_id', '', 'None')}}
-			{% endif %}
-			{% for ssc in sscs %}
-				{{input_option('ssc_id', ssc.id, ssc.code + ' ' + ssc.description, era.ssc.id)}}
-			{% endfor %}
-		</select>
+		{% if pc.code == '00' %}
+			<input name="ssc_id" type="hidden" value="">
+		{% else %}
+			<label>SSC</label>
+			<select name="ssc_id">
+				{% for ssc in sscs %}
+					{{input_option('ssc_id', ssc.id, ssc.code + ' ' + ssc.description, era.ssc.id)}}
+				{% endfor %}
+			</select>
+		{% endif %}
 	{% endif %}
 
 	<label>CoP</label>
