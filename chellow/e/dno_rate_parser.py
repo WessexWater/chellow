@@ -460,7 +460,7 @@ def col_match(row, pattern, repeats=1):
     return result
 
 
-def tab_lv_hv(sheet, gsp_rates):
+def tab_lv_hv_1996(sheet, gsp_rates):
     try:
         tariffs = gsp_rates["tariffs"]
     except KeyError:
@@ -535,6 +535,105 @@ def tab_lv_hv(sheet, gsp_rates):
                 medium_band = "yellow" if is_ums else "amber"
                 pcs_str = ",".join(to_pcs(row, 2))
                 tariffs[llfcs_str + "_" + pcs_str] = {
+                    "description": val_0,
+                    "gbp-per-mpan-per-day": get_zero_rate(
+                        row, col_match(title_row, "fixed")
+                    ),
+                    "gbp-per-kva-per-day": get_zero_rate(
+                        row, col_match(title_row, "^capacity")
+                    ),
+                    "excess-gbp-per-kva-per-day": get_zero_rate(
+                        row, col_match(title_row, "exce")
+                    ),
+                    f"{high_band}-gbp-per-kwh": get_rag_rate(
+                        row, col_match(title_row, "red")
+                    ),
+                    f"{medium_band}-gbp-per-kwh": get_rag_rate(
+                        row, col_match(title_row, "amber")
+                    ),
+                    "green-gbp-per-kwh": get_rag_rate(
+                        row, col_match(title_row, "green")
+                    ),
+                    "gbp-per-kvarh": get_zero_rate(
+                        row, col_match(title_row, "reactive")
+                    ),
+                }
+
+
+def tab_lv_hv_2026(sheet, gsp_rates):
+    try:
+        tariffs = gsp_rates["tariffs"]
+    except KeyError:
+        tariffs = gsp_rates["tariffs"] = {}
+
+    bands = gsp_rates["bands"] = []
+    ums_bands = gsp_rates["ums_bands"] = []
+
+    class State(Enum):
+        OUTSIDE = auto()
+        BANDS = auto()
+        TARIFFS = auto()
+
+    state = State.OUTSIDE
+    title_row = None
+    for row in sheet.iter_rows():
+        val = get_value(row, 0)
+        val_0 = None if val is None else " ".join(val.split())
+        val_0_lower = None if val is None else val_0.lower()
+        if state == State.OUTSIDE:
+            if val_0_lower == "tariff name" or get_value(row, 1) == "Open LLFCs":
+                state = State.TARIFFS
+                title_row = row
+            elif val_0_lower == "time periods":
+                state = State.BANDS
+
+        elif state == State.BANDS:
+            try:
+                is_weekend = BAND_WEEKEND[val_0_lower]
+            except KeyError:
+                raise BadRequest(f"The key '{val_0_lower}' isn't recognised.")
+
+            if is_weekend is None:
+                state = State.OUTSIDE
+                continue
+
+            for i, band_name in enumerate(("red", "amber")):
+                for slot in val_to_slots(get_value(row, i + 1)):
+                    bands.append(
+                        {
+                            "weekend": is_weekend,
+                            "start": slot["start"],
+                            "finish": slot["finish"],
+                            "band": band_name,
+                        }
+                    )
+
+            val_6 = " ".join(get_value(row, 6).split()).lower()
+            periods = PERIODS[val_6]
+
+            for i, band_name in enumerate(("black", "yellow")):
+                for slot in val_to_slots(get_value(row, i + 8)):
+                    for period in periods:
+                        ums_bands.append(
+                            {
+                                "band": band_name,
+                                **period,
+                                "start-decimal-hour": slot["start"],
+                                "finish-decimal-hour": slot["finish"],
+                            }
+                        )
+
+        elif state == State.TARIFFS:
+            if val_0 is None or len(val_0) == 0:
+                state = State.OUTSIDE
+            else:
+                llfcs_str = ",".join(
+                    chain(to_llfcs(get_value(row, 1)), to_llfcs(get_value(row, 10)))
+                )
+                is_ums = "unmetered supplies" in val_0.lower()
+                high_band = "black" if is_ums else "red"
+                medium_band = "yellow" if is_ums else "amber"
+                tariffs[llfcs_str] = {
                     "description": val_0,
                     "gbp-per-mpan-per-day": get_zero_rate(
                         row, col_match(title_row, "fixed")
@@ -637,7 +736,7 @@ def tab_ehv(sheet, gsp_rates):
                         )
 
 
-def find_rates(file_name, file_like):
+def find_rates(file_name, file_like, find_gsp_group_rates):
     rates = {}
     vls = []
 
@@ -734,7 +833,7 @@ GSP_MAP = (
 )
 
 
-def find_gsp_group_rates(file_name, file_like):
+def find_gsp_group_rates_1996(file_name, file_like):
     rates = {}
 
     fname = file_name.lower()
@@ -757,7 +856,43 @@ def find_gsp_group_rates(file_name, file_like):
         for sheet in book.worksheets:
             title = sheet.title.strip().lower()
             if title.startswith("annex 1 "):
-                tab_lv_hv(sheet, rates)
+                tab_lv_hv_1996(sheet, rates)
+            elif title.startswith("annex 2 "):
+                tab_ehv(sheet, rates)
+            elif title.startswith("annex 5 "):
+                vls = tab_llfs(sheet)
+    except BadRequest as e:
+        raise BadRequest(f"Problem with file '{file_name}': {e.description}")
+    except BaseException as e:
+        raise BadRequest(f"Problem with file '{file_name}'") from e
+
+    return gsp_code, rates, vls
+
+
+def find_gsp_group_rates_2026(file_name, file_like):
+    rates = {}
+
+    fname = file_name.lower()
+    gsp_code = None
+    for substr, code in GSP_MAP:
+        if substr in fname:
+            gsp_code = code
+            break
+
+    if gsp_code is None:
+        raise BadRequest(
+            f"Can't determine the GSP group from the file name '{file_name}'."
+        )
+
+    book = load_workbook(file_like, data_only=True)
+
+    vls = None
+
+    try:
+        for sheet in book.worksheets:
+            title = sheet.title.strip().lower()
+            if title.startswith("annex 1 "):
+                tab_lv_hv_2026(sheet, rates)
             elif title.startswith("annex 2 "):
                 tab_ehv(sheet, rates)
             elif title.startswith("annex 5 "):
@@ -792,6 +927,11 @@ def rate_server_import(sess, log, set_progress, paths):
 
     for year, dno_entries in sorted(year_entries.items()):
         fy_start = to_utc(ct_datetime(year, 4, 1))
+        if fy_start < to_utc(ct_datetime(2026, 4, 1)):
+            find_gsp_group_rates = find_gsp_group_rates_1996
+        else:
+            find_gsp_group_rates = find_gsp_group_rates_2026
+
         for dno_code, fl_entries in sorted(dno_entries.items()):
             contract = Contract.get_dno_by_name(sess, dno_code)
             if fy_start < contract.start_rate_script.start_date:
@@ -812,7 +952,7 @@ def rate_server_import(sess, log, set_progress, paths):
             if rs_script.get("a_url") != url:
                 try:
                     fl = BytesIO(download(url))
-                    rates, vls = find_rates(file_name, fl)
+                    rates, vls = find_rates(file_name, fl, find_gsp_group_rates)
                     rates["a_url"] = url
                     rs.update(rates)
                     log(

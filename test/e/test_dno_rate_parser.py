@@ -7,11 +7,12 @@ from openpyxl import Workbook
 import pytest
 
 from chellow.e.dno_rate_parser import (
+    find_gsp_group_rates_1996,
     find_rates,
     str_to_hr,
     tab_ehv,
     tab_llfs,
-    tab_lv_hv,
+    tab_lv_hv_1996,
     to_llfcs,
     to_pcs,
 )
@@ -59,7 +60,7 @@ def test_find_rates():
     with ZipFile(file_like, "w") as zf:
         zf.writestr("b.txt", "")
     file_like.seek(0)
-    find_rates(file_name, file_like)
+    find_rates(file_name, file_like, find_gsp_group_rates_1996)
 
 
 def test_tab_llfs():
@@ -93,7 +94,7 @@ def test_tab_llfs_blank():
     assert vls == []
 
 
-def test_tab_lv_hv():
+def test_tab_lv_hv_1996():
     wb = Workbook()
     wb.create_sheet("Annex 1 LV, HV and UMS charges")
     sheet = wb.worksheets[1]
@@ -116,7 +117,7 @@ def test_tab_lv_hv():
     sheet["G7"].value = "Notes"
 
     rates = {}
-    tab_lv_hv(sheet, rates)
+    tab_lv_hv_1996(sheet, rates)
     assert rates == {
         "bands": [
             {

@@ -905,8 +905,318 @@ def datum_2012_02_23(ds, hh):
             }
 
 
+def datum_2026_04_01(ds, hh):
+    start_date = hh["start-date"]
+    dno_cache = ds.caches["dno"][ds.dno_code]
+
+    if not ds.full_channels and hh["msp-kwh"] == 0:
+        imp_msp_kvarh, exp_msp_kvarh = 0, 0
+    else:
+        imp_msp_kvarh, exp_msp_kvarh = hh["imp-msp-kvarh"], hh["exp-msp-kvarh"]
+
+    try:
+        gsp_group_cache = dno_cache[ds.gsp_group_code]
+    except KeyError:
+        gsp_group_cache = dno_cache[ds.gsp_group_code] = {}
+
+    try:
+        tariff = gsp_group_cache["tariffs"][ds.pc_code][ds.llfc_code][start_date]
+    except KeyError:
+        try:
+            tariffs_cache = gsp_group_cache["tariffs"]
+        except KeyError:
+            tariffs_cache = gsp_group_cache["tariffs"] = {}
+
+        try:
+            pc_cache = tariffs_cache[ds.pc_code]
+        except KeyError:
+            pc_cache = tariffs_cache[ds.pc_code] = {}
+
+        try:
+            tariffs = pc_cache[ds.llfc_code]
+        except KeyError:
+            tariffs = pc_cache[ds.llfc_code] = {}
+
+        try:
+            tariff = tariffs[start_date]
+        except KeyError:
+            tariff = None
+            try:
+                tariff_list = ds.hh_rate(ds.dno_contract.id, start_date)[
+                    ds.gsp_group_code
+                ]["tariffs"]
+            except KeyError as e:
+                raise BadRequest(str(e))
+
+            for llfcs_str, tf in tariff_list.items():
+                llfcs = [v.strip() for v in llfcs_str.split(",")]
+
+                if ds.llfc_code in llfcs:
+                    tariff = tf
+                    break
+
+            if tariff is None:
+                raise BadRequest(
+                    f"For the DNO {ds.dno_code} and timestamp "
+                    f"{date_format(start_date)} and GSP group {ds.gsp_group_code}, the "
+                    f"LLFC {ds.llfc_code} can't be found in the 'tariffs' section."
+                )
+
+            tariffs[start_date] = tariff
+
+    if "super-red-gbp-per-kwh" in tariff:
+        try:
+            band = gsp_group_cache["super-red-band"][start_date]
+        except KeyError:
+            try:
+                bands_cache = gsp_group_cache["super-red-band"]
+            except KeyError:
+                bands_cache = gsp_group_cache["super-red-band"] = {}
+
+            try:
+                band = bands_cache[start_date]
+            except KeyError:
+                band = None
+                ct_hr = hh["ct-decimal-hour"]
+                weekend = hh["ct-day-of-week"] > 4
+                try:
+                    slots = ds.hh_rate(ds.dno_contract.id, start_date)[
+                        ds.gsp_group_code
+                    ]["super_red"]
+                except KeyError as e:
+                    raise BadRequest(str(e))
+
+                for slot in slots:
+                    if (
+                        slot["weekend"] == weekend
+                        and slot["start-hour"] <= ct_hr < slot["finish-hour"]
+                        and (
+                            hh["ct-month"] > slot["start-month"]
+                            or (
+                                hh["ct-month"] == slot["start-month"]
+                                and hh["ct-day"] >= slot["start-day"]
+                            )
+                        )
+                        and (
+                            hh["ct-month"] < slot["finish-month"]
+                            or (
+                                hh["ct-month"] == slot["finish-month"]
+                                and (
+                                    slot["finish-day"] == "last"
+                                    or hh["ct-day"] <= slot["finish-day"]
+                                )
+                            )
+                        )
+                    ):
+                        band = "super-red"
+                        break
+
+                bands_cache[start_date] = band
+    elif ds.dtc_meter_type_code is None:  # unmetered
+        try:
+            band = gsp_group_cache["ums-bands"][start_date]
+        except KeyError:
+            try:
+                bands_cache = gsp_group_cache["ums-bands"]
+            except KeyError:
+                bands_cache = gsp_group_cache["ums-bands"] = {}
+
+            try:
+                band = bands_cache[start_date]
+            except KeyError:
+                band = "green"
+                ct_hr = hh["ct-decimal-hour"]
+                ct_day = hh["ct-day"]
+                ct_month = hh["ct-month"]
+                weekend = hh["ct-day-of-week"] > 4
+                try:
+                    slots = ds.hh_rate(ds.dno_contract.id, start_date)[
+                        ds.gsp_group_code
+                    ]["ums_bands"]
+                except KeyError as e:
+                    raise BadRequest(str(e))
+
+                for slot in slots:
+                    if (
+                        slot["weekend"] == weekend
+                        and slot["start-decimal-hour"]
+                        <= ct_hr
+                        < slot["finish-decimal-hour"]
+                        and (
+                            ct_month > slot["start-month"]
+                            or (
+                                ct_month == slot["start-month"]
+                                and ct_day >= slot["start-day"]
+                            )
+                        )
+                        and (
+                            ct_month < slot["finish-month"]
+                            or (
+                                ct_month == slot["finish-month"]
+                                and (
+                                    slot["finish-day"] == "last"
+                                    or ct_day <= slot["finish-day"]
+                                )
+                            )
+                        )
+                    ):
+                        band = slot["band"]
+                        break
+
+                bands_cache[start_date] = band
+    else:
+
+        try:
+            band = gsp_group_cache["rag-bands"][start_date]
+        except KeyError:
+            try:
+                bands_cache = gsp_group_cache["rag-bands"]
+            except KeyError:
+                bands_cache = gsp_group_cache["rag-bands"] = {}
+
+            try:
+                band = bands_cache[start_date]
+            except KeyError:
+                band = "green"
+                ct_hr = hh["ct-decimal-hour"]
+                weekend = hh["ct-day-of-week"] > 4
+                try:
+                    slots = ds.hh_rate(ds.dno_contract.id, start_date)[
+                        ds.gsp_group_code
+                    ]["bands"]
+                except KeyError as e:
+                    raise BadRequest(str(e))
+
+                for slot in slots:
+                    if (
+                        slot["weekend"] == weekend
+                        and slot["start"] <= ct_hr < slot["finish"]
+                    ):
+                        band = slot["band"]
+                        break
+
+                bands_cache[start_date] = band
+
+    try:
+        laf = dno_cache["lafs"][ds.llfc_code][start_date]
+    except KeyError:
+        try:
+            laf_cache = dno_cache["lafs"]
+        except KeyError:
+            laf_cache = dno_cache["lafs"] = {}
+
+        try:
+            laf_cache_llfc = laf_cache[ds.llfc_code]
+        except KeyError:
+            laf_cache_llfc = laf_cache[ds.llfc_code] = {}
+
+        try:
+            laf = laf_cache_llfc[start_date]
+        except KeyError:
+            for laf_obj in ds.sess.execute(
+                select(Laf)
+                .join(Llfc)
+                .join(Party)
+                .where(
+                    Party.dno_code == ds.dno_code,
+                    Llfc.code == ds.llfc_code,
+                    Laf.timestamp >= ds.start_date,
+                    Laf.timestamp <= ds.finish_date,
+                )
+            ).scalars():
+                laf_cache_llfc[laf_obj.timestamp] = float(laf_obj.value)
+
+            lafs = {}
+            for laf_obj in ds.sess.execute(
+                select(Laf)
+                .join(Llfc)
+                .join(Party)
+                .where(
+                    Party.dno_code == ds.dno_code,
+                    Llfc.code == ds.llfc_code,
+                    Laf.timestamp >= ds.history_start,
+                    Laf.timestamp <= ds.history_finish,
+                )
+            ).scalars():
+                lafs[laf_obj.timestamp] = float(laf_obj.value)
+
+            for h in ds.hh_data:
+                hstart = h["start-date"]
+                if hstart not in laf_cache_llfc:
+                    hist_hstart = h["hist-start"]
+                    laf_value = lafs[hist_hstart] if hist_hstart in lafs else 1
+                    laf_cache_llfc[hstart] = laf_value
+
+            laf = laf_cache_llfc[start_date]
+
+    hh["laf"] = laf
+    hh["gsp-kwh"] = laf * hh["msp-kwh"]
+    hh["gsp-kw"] = hh["gsp-kwh"] * 2
+
+    kvarh = max(
+        max(imp_msp_kvarh, exp_msp_kvarh) - (0.95**-2 - 1) ** 0.5 * hh["msp-kwh"], 0
+    )
+
+    hh["duos-description"] = tariff["description"]
+
+    duos_reactive_rate = tariff.get("gbp-per-kvarh")
+    if duos_reactive_rate is not None:
+        duos_reactive_rate = float(duos_reactive_rate)
+        if duos_reactive_rate != 0:
+            hh["duos-reactive"] = {
+                "kvarh": kvarh,
+                "rate": {duos_reactive_rate},
+                "gbp": kvarh * duos_reactive_rate,
+            }
+
+    if band is not None:
+        rate = float(tariff[f"{band}-gbp-per-kwh"])
+        hh[f"duos-{band}"] = {
+            "rate": {rate},
+            "kwh": hh["msp-kwh"],
+            "gbp": rate * hh["msp-kwh"],
+        }
+
+    if hh["ct-decimal-hour"] == 23.5 and not ds.is_displaced:
+        if "duos-fixed" not in ds.non_primary_elements:
+            rate = float(tariff["gbp-per-mpan-per-day"])
+            hh["duos-fixed"] = {"days": 1, "rate": {rate}, "gbp": rate}
+
+        kva = ds.sc
+        rate = float(tariff["gbp-per-kva-per-day"])
+        hh["duos-availability"] = {
+            "kva": {kva},
+            "rate": {rate},
+            "gbp": rate * kva,
+            "days": 1,
+        }
+
+    if hh["ct-is-month-end"] and not ds.is_displaced:
+        month_to = start_date
+        month_from = to_utc(ct_datetime(hh["ct-year"], hh["ct-month"], 1))
+        md_kva = 0
+        days_in_month = 0
+        for dsc in ds.get_data_sources(month_from, month_to):
+            for datum in dsc.hh_data:
+                md_kva = max(md_kva, datum["msp-kva"])
+                if datum["ct-decimal-hour"] == 0:
+                    days_in_month += 1
+
+        excess_kva = max(md_kva - ds.sc, 0)
+
+        if "excess-gbp-per-kva-per-day" in tariff and excess_kva != 0:
+            rate = float(tariff["excess-gbp-per-kva-per-day"])
+            hh["duos-excess-availability"] = {
+                "kva": excess_kva,
+                "rate": {rate},
+                "days": days_in_month,
+                "gbp": rate * excess_kva * days_in_month,
+            }
+
+
 CUTOFF_DATE_1 = utc_datetime(2010, 3, 31, 23, 0)
 CUTOFF_DATE_2 = utc_datetime(2012, 2, 23, 0, 0)
+CUTOFF_DATE_3 = to_utc(ct_datetime(2026, 4, 1, 0, 0))
 
 
 def duos_vb(ds):
@@ -932,7 +1242,8 @@ def duos_vb(ds):
         try:
             data_func_cache[hh["start-date"]](ds, hh)
         except KeyError:
-            if hh["start-date"] < CUTOFF_DATE_1:
+            start_date = hh["start-date"]
+            if start_date < CUTOFF_DATE_1:
                 if ds.dno_code == "14":
                     data_func = datum_beginning_14
                 elif ds.dno_code == "20":
@@ -941,10 +1252,12 @@ def duos_vb(ds):
                     data_func = datum_beginning_22
                 else:
                     raise Exception("Not recognized")
-            elif hh["start-date"] < CUTOFF_DATE_2:
+            elif start_date < CUTOFF_DATE_2:
                 data_func = datum_2010_04_01
-            else:
+            elif start_date < CUTOFF_DATE_3:
                 data_func = datum_2012_02_23
+            else:
+                data_func = datum_2026_04_01
 
-            data_func_cache[hh["start-date"]] = data_func
+            data_func_cache[start_date] = data_func
             data_func(ds, hh)
