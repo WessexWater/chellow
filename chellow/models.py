@@ -3683,6 +3683,15 @@ class Era(Base, PersistentClass):
             raise BadRequest("An era must have a DC contract.")
 
         self.msn = msn.strip()
+
+        if mtc_code is None:
+            self.mtc_participant = None
+        else:
+            mtc = Mtc.get_by_code(sess, mtc_code, start_date)
+            self.mtc_participant = MtcParticipant.get_by_values(
+                sess, mtc, self.supply.dno.participant, start_date
+            )
+
         self.pc = pc
         self.ssc = (
             None if ssc_code is None else Ssc.get_by_code(sess, ssc_code, start_date)
@@ -3697,10 +3706,12 @@ class Era(Base, PersistentClass):
                 "A supply with DTC Meter Type H can't have a Standard Settlement "
                 "Configuration."
             )
-        if pc.code != "00" and self.ssc is None:
-            raise BadRequest(
-                "A NHH supply must have a Standard Settlement Configuration."
-            )
+        if self.mtc_participant is not None:
+            if pc.code != "00" and self.ssc is None:
+                raise BadRequest(
+                    "A non-MHHS NHH supply must have a Standard Settlement "
+                    "Configuration."
+                )
         self.energisation_status = energisation_status
         self.dtc_meter_type = dtc_meter_type
 
@@ -3708,14 +3719,6 @@ class Era(Base, PersistentClass):
         voltage_level = None
         self.cop = cop
         self.comm = comm
-
-        if mtc_code is None:
-            self.mtc_participant = None
-        else:
-            mtc = Mtc.get_by_code(sess, mtc_code, start_date)
-            self.mtc_participant = MtcParticipant.get_by_values(
-                sess, mtc, self.supply.dno.participant, start_date
-            )
 
         self.start_date = start_date
         self.finish_date = finish_date
