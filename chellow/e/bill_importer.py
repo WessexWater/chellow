@@ -9,6 +9,8 @@ from sqlalchemy import select
 
 from werkzeug.exceptions import BadRequest
 
+from zish import ZishException
+
 import chellow
 import chellow.e.bill_parsers.engie_xls
 from chellow.models import (
@@ -163,7 +165,7 @@ class BillImport(threading.Thread):
                                                 read_types[raw_read["pres_type_code"]],
                                             )
                                         self.successful_bills.append(raw_bill)
-                                except KeyError as e:
+                                except (KeyError, ZishException) as e:
                                     err = raw_bill.get("error", "")
                                     raw_bill["error"] = err + " " + str(e)
                                     self.failed_bills.append(raw_bill)
