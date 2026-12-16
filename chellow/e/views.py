@@ -2375,7 +2375,7 @@ def era_edit_form_get(era_id):
         else:
             pc = pcs[0]
 
-        if dtc_meter_type.code == "H":
+        if dtc_meter_type is not None and dtc_meter_type.code == "H":
             sscs = None
         else:
             if mtc_participant is None or mtc_participant.mtc.code == "800":
