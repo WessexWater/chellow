@@ -1221,9 +1221,7 @@ class SupplySource(DataSource):
                 hist_measurement_type = "hh"
 
             if hist_measurement_type == "hh" or (
-                hist_measurement_type == "unmetered"
-                and hist_era.pc.code == "00"
-                and len(hist_era.channels) > 0
+                hist_measurement_type == "unmetered" and len(hist_era.channels) > 0
             ):
                 full_channels, hhd = _init_hh_data(
                     sess, caches, hist_era, chunk_start, chunk_finish, is_import
@@ -1233,8 +1231,9 @@ class SupplySource(DataSource):
                 hist_map.update(hhd)
 
             elif hist_measurement_type == "unmetered":
+                sc = 0 if hist_era.imp_sc is None else hist_era.imp_sc
                 kwh = (
-                    hist_era.imp_sc
+                    sc
                     * 60
                     * 30
                     / (
