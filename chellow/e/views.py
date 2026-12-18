@@ -7159,7 +7159,7 @@ def supply_post(supply_id):
             start_date_str = req_str("start_date")
             start_date = parse_date(start_date_str)
             if start_date is None:
-                raise BadRequest("The date of the MSN change is blank.")
+                raise BadRequest("The date of the LLFC change is blank.")
 
             llfc_code = req_str("llfc_code")
             llfc = supply.dno.get_llfc_by_code(g.sess, llfc_code)
