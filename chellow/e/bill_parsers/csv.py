@@ -169,7 +169,15 @@ class Parser:
                     bills[bill["reference"]] = bill
                 elif action == "element":
                     element = _process_element(self.vals[1:])
-                    bill = bills[element["bill_reference"]]
+                    bill_reference = element["bill_reference"]
+                    try:
+                        bill = bills[bill_reference]
+                    except KeyError:
+                        raise BadRequest(
+                            f"For the element {element}, can't find a bill in the CSV "
+                            f"with reference {bill_reference} that the element should "
+                            f"be attached to"
+                        )
                     bill["elements"].append(element)
                 elif action == "read":
                     read = _process_read(self.vals[1:])
