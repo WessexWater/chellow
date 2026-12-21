@@ -7162,7 +7162,7 @@ def supply_post(supply_id):
                 raise BadRequest("The date of the LLFC change is blank.")
 
             llfc_code = req_str("llfc_code")
-            llfc = supply.dno.get_llfc_by_code(g.sess, llfc_code)
+            llfc = supply.dno.get_llfc_by_code(g.sess, llfc_code, start_date)
             mpan_core = req_str("mpan_core")
             msg = ""
             era = supply.find_era_at(g.sess, start_date)
