@@ -388,6 +388,8 @@ def general_import_era(sess, action, vals, args):
         dtc_meter_type_code = add_arg(args, "DTC Meter Type", vals, 12)
         if dtc_meter_type_code == NO_CHANGE:
             dtc_meter_type = existing_era.dtc_meter_type
+        elif len(dtc_meter_type_code) == 0:
+            dtc_meter_type = None
         else:
             dtc_meter_type = DtcMeterType.get_by_code(sess, dtc_meter_type_code)
 
@@ -1767,8 +1769,13 @@ def general_import_supply(sess, action, vals, args):
         energisation_status = EnergisationStatus.get_by_code(
             sess, energisation_status_code
         )
+
         dtc_meter_type_code = add_arg(args, "DTC Meter Type", vals, 17)
-        dtc_meter_type = DtcMeterType.get_by_code(sess, dtc_meter_type_code)
+        if len(dtc_meter_type_code) == 0:
+            dtc_meter_type = None
+        else:
+            dtc_meter_type = DtcMeterType.get_by_code(sess, dtc_meter_type_code)
+
         imp_mpan_core = add_arg(args, "Import MPAN Core", vals, 18)
         if len(imp_mpan_core) == 0:
             imp_mpan_core = None
