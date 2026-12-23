@@ -7033,6 +7033,7 @@ def supplier_contract_add_post():
 def supplier_contract_add_get():
     contracts = g.sess.scalars(
         select(Contract)
+        .join(Party)
         .join(MarketRole)
         .where(MarketRole.code == "X")
         .order_by(Contract.name)

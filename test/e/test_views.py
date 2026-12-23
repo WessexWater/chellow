@@ -5744,6 +5744,11 @@ def test_supplier_contracts_add_post(sess, client):
     match(response, 303)
 
 
+def test_supplier_contract_add_get(sess, client):
+    response = client.get("/e/supplier_contracts/add")
+    match(response, 200)
+
+
 def test_supplier_contract_edit_post_missing_properties(sess, client):
     market_role_X = MarketRole.insert(sess, "X", "Supplier")
     participant = Participant.insert(sess, "CALB", "AK Industries")
