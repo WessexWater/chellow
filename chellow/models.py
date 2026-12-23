@@ -3617,7 +3617,7 @@ class Era(Base, PersistentClass):
                 self.dc_contract,
                 self.msn,
                 self.pc,
-                self.mtc_participant.mtc.code,
+                None if self.mtc_participant is None else self.mtc_participant.mtc.code,
                 self.cop,
                 self.comm,
                 None if self.ssc is None else self.ssc.code,
@@ -4719,6 +4719,8 @@ class Supply(Base, PersistentClass):
         else:
             exp_llfc_code = template_era.exp_llfc.code
 
+        mtc_participant = template_era.mtc_participant
+
         return self.insert_era(
             sess,
             physical_site,
@@ -4729,7 +4731,7 @@ class Supply(Base, PersistentClass):
             template_era.dc_contract,
             template_era.msn,
             template_era.pc,
-            template_era.mtc_participant.mtc.code,
+            None if mtc_participant is None else mtc_participant.mtc.code,
             template_era.cop,
             template_era.comm,
             None if template_era.ssc is None else template_era.ssc.code,
