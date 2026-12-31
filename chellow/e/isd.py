@@ -15,6 +15,7 @@ from werkzeug.exceptions import BadRequest
 from chellow.models import (
     Contract,
     MarketRole,
+    MarketSegment,
     Party,
     Session,
 )
@@ -91,6 +92,25 @@ def _process_MarketRole(sess, log, reader):
                 sess.flush()
 
 
+def _process_MarketSegment(sess, log, reader):
+    # Market Segment Indicator
+    # Effective From Settlement Date{MSI}
+    # Market Segment Description
+
+    for values in reader:
+        code = values[0]
+        from_date_str = values[1]
+        from_date = Datetime.fromisoformat(from_date_str)
+        description = values[2]
+
+        seg = MarketSegment.find_by_code(sess, code)
+        if seg is None:
+            seg = MarketSegment.insert(sess, code, description, from_date)
+        elif seg.description != description:
+            seg.description = description
+            sess.flush()
+
+
 def _process_Party(sess, log, reader):
     # Market Participant ID String (4) Y
     # Market Participant Role Code String (1) N
@@ -117,20 +137,21 @@ def _process_Party(sess, log, reader):
 
 
 ENTITY_FUNCS = {
-    "ISDEntityM18": _process_MarketRole,
+    "ISDEntityM1": _process_MarketSegment,
     "ISDEntityM16": _process_Party,
+    "ISDEntityM18": _process_MarketRole,
 }
 
 
 def run_import(sess, log, set_progress, cur_version, s):
     log("Starting to import the ISD from Elexon Helix")
     version = 0
-    return version
-    for entity_code in ("ISDEntityM18", "ISDEntityM16"):
+    for entity_code in ("ISDEntityM1",):
         reader, version = _fetch_csv(s, entity_code)
         if cur_version >= version:
             return cur_version
         ENTITY_FUNCS[entity_code](sess, log, reader)
+    """
     rows = [
         [
             "CIDC",
@@ -168,6 +189,7 @@ def run_import(sess, log, set_progress, cur_version, s):
         ],
     ]
     _process_Party(sess, rows)
+    """
 
     return version
 

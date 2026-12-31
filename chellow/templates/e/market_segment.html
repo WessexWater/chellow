@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+
+{% block title %}
+	&raquo; Market Segments &raquo; {{market_segment.description}}
+{% endblock %}
+
+{% block nav %}
+	<a href="/e/market_segments">Market Segments</a> &raquo; {{ market_segment.description }}
+{% endblock %}
+
+{% block content %}
+	<table>
+		<tr>
+			<th>Code</th>
+			<td>{{market_segment.code}}</td>
+		</tr>
+		<tr>
+			<th>Description</th>
+			<td>{{market_segment.description}}</td>
+		</tr>
+	</table>
+
+{% endblock %}

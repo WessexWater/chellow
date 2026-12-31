@@ -2402,6 +2402,40 @@ class UserRole(Base, PersistentClass):
         return role
 
 
+class MarketSegment(Base, PersistentClass):
+
+    __tablename__ = "market_segment"
+    id = Column(BigInteger, primary_key=True)
+    code = Column(String(length=1), unique=True, nullable=False)
+    description = Column(String, nullable=False, unique=True)
+    valid_from = Column(DateTime(timezone=True), nullable=False, index=True)
+
+    def __init__(self, code, description, valid_from):
+        self.code = code
+        self.description = description
+        self.valid_from = valid_from
+
+    @classmethod
+    def insert(cls, sess, code, description, valid_from):
+        seg = cls(code, description, valid_from)
+        sess.add(seg)
+        sess.flush()
+        return seg
+
+    @staticmethod
+    def find_by_code(sess, code):
+        return sess.execute(
+            select(MarketSegment).where(MarketSegment.code == code)
+        ).scalar_one_or_none()
+
+    @staticmethod
+    def get_by_code(sess, code):
+        segment = MarketSegment.find_by_code(sess, code)
+        if segment is None:
+            raise BadRequest(f"A Market Segment with code {code} cannot be found.")
+        return segment
+
+
 class MarketRole(Base, PersistentClass):
     @staticmethod
     def insert(sess, code, description):

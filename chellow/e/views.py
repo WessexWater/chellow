@@ -78,6 +78,7 @@ from chellow.models import (
     Llfc,
     MOP_MARKET_ROLE_CODES,
     MarketRole,
+    MarketSegment,
     MeasurementRequirement,
     MeterPaymentType,
     MeterType,
@@ -3249,6 +3250,20 @@ def llfc_edit_post(llfc_id):
 def market_role_get(market_role_id):
     market_role = MarketRole.get_by_id(g.sess, market_role_id)
     return render_template("market_role.html", market_role=market_role)
+
+
+@e.route("/market_segments")
+def market_segments_get():
+    market_segments = g.sess.scalars(
+        select(MarketSegment).order_by(MarketSegment.code)
+    ).all()
+    return render_template("market_segments.html", market_segments=market_segments)
+
+
+@e.route("/market_segments/<int:market_segment_id>")
+def market_segment_get(market_segment_id):
+    seg = MarketSegment.get_by_id(g.sess, market_segment_id)
+    return render_template("market_segment.html", market_segment=seg)
 
 
 @e.route("/market_roles")
