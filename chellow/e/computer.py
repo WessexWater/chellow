@@ -942,7 +942,7 @@ class SiteSource(DataSource):
                 yield site_ds
 
 
-ACTUAL_READ_TYPES = ["N", "N3", "C", "X", "CP"]
+ACTUAL_READ_TYPES = ["N", "N3", "C", "X", "CP", "F"]
 
 
 class SupplySource(DataSource):
